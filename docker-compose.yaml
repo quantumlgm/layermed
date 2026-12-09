@@ -1,0 +1,64 @@
+services:
+  postgresql-db:
+    image: postgres:17.10
+    container_name: postgresql-db
+    env_file:
+      - ./layermed-backend/.env
+    volumes:
+      - 'postgresql-db:/var/lib/postgresql/data'
+    ports:
+      - '5433:5432'
+
+  postgresql-test-db:
+    image: postgres:17.10
+    container_name: postgresql-test-db
+    env_file:
+      - ./layermed-backend/.env
+    volumes:
+      - 'postgresql-test-db:/var/lib/postgresql/data'
+    ports:
+      - '5434:5432'
+
+  redis-db:
+    image: redis:8.10.0-alpine
+    container_name: redis-db
+    env_file:
+      - ./layermed-backend/.env
+    volumes:
+      - 'redis-db:/data'
+    ports:
+      - '6379:6379'
+
+  backend:
+    build: ./layermed-backend
+    container_name: layermed-backend
+    env_file:
+      - ./layermed-backend/.env
+    depends_on:
+      - postgresql-db
+      - redis-db
+    command: >
+      sh -c "alembic upgrade head &&
+             python -m src.services.seed &&
+             uvicorn main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./layermed-backend:/app
+  frontend:
+    build: ./layermed-frontend
+    container_name: layermed-frontend
+    env_file:
+      - ./layermed-backend/.env
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./layermed-frontend:/app
+      - /app/node_modules
+
+volumes:
+  postgresql-db:
+  postgresql-test-db:
+  redis-db:
